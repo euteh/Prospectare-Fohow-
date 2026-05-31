@@ -1,0 +1,134 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: prospects
+    // Fields:
+    //   - name: string (optional)
+    //   - company: string (required)
+    //   - phone: string (optional)
+    //   - email: string (optional)
+    //   - status: string (required, enum)
+    //   - hasFohow: bool (optional)
+    //   - caenCode: string (optional)
+    //   - location: string (optional)
+    //   - notes: string (optional)
+    //   - strengths: string (optional)
+    //   - weaknesses: string (optional)
+    //   - websiteUrl: string (optional)
+    //   - lastCallDate: string (optional)
+    //   - callDuration: string (optional)
+    //   - callSummary: string (optional)
+    //   - lastInteraction: timestamp (optional)
+    //   - signals: list (optional)
+    //   - uid: string (required) - Owner ID
+    //
+    // Collection: prospects/{prospectId}/interactions
+    // Fields:
+    //   - prospectId: string (required)
+    //   - type: string (required, enum)
+    //   - status: string (required)
+    //   - notes: string (optional)
+    //   - duration: string (optional)
+    //   - timestamp: timestamp (required)
+    //   - uid: string (required) - Owner ID
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isDocOwner() {
+      return isAuthenticated() && request.auth.uid == resource.data.uid;
+    }
+
+    function uidUnchanged() {
+      return !('uid' in request.resource.data) || request.resource.data.uid == request.auth.uid;
+    }
+
+    function uidNotModified() {
+      return !('uid' in request.resource.data) || request.resource.data.uid == resource.data.uid;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
+         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+         (request.auth.token.email == "c.popescu1974@gmail.com" && request.auth.token.email_verified == true));
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+    
+    function isValidProspect(data) {
+      return hasRequiredFields(['company', 'status', 'uid']) &&
+             data.company is string && data.company.size() > 0 && data.company.size() < 200 &&
+             data.status in ['new', 'sent', 'called', 'callback', 'interested', 'refused'] &&
+             data.uid is string &&
+             (!('name' in data) || (data.name is string && data.name.size() < 100)) &&
+             (!('phone' in data) || (data.phone is string && data.phone.size() < 20)) &&
+             (!('email' in data) || (data.email is string && data.email.size() < 100)) &&
+             (!('location' in data) || (data.location is string && data.location.size() < 100)) &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() < 2000)) &&
+             (!('strengths' in data) || (data.strengths is string && data.strengths.size() < 1000)) &&
+             (!('weaknesses' in data) || (data.weaknesses is string && data.weaknesses.size() < 1000)) &&
+             (!('websiteUrl' in data) || (data.websiteUrl is string && data.websiteUrl.size() < 500)) &&
+             (!('lastCallDate' in data) || (data.lastCallDate is string && data.lastCallDate.size() < 100)) &&
+             (!('callDuration' in data) || (data.callDuration is string && data.callDuration.size() < 100)) &&
+             (!('callSummary' in data) || (data.callSummary is string && data.callSummary.size() < 2000)) &&
+             (!('signals' in data) || (data.signals is list && data.signals.size() < 10)) &&
+             (!('researchSummary' in data) || (data.researchSummary is string && data.researchSummary.size() < 10000));
+    }
+
+    function isValidInteraction(data) {
+      return hasRequiredFields(['prospectId', 'type', 'status', 'timestamp', 'uid']) &&
+             data.prospectId is string &&
+             data.type in ['call', 'email'] &&
+             data.status is string &&
+             data.uid is string &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() < 2000)) &&
+             (!('duration' in data) || (data.duration is string && data.duration.size() < 50));
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /prospects/{prospectId} {
+      allow read: if isDocOwner() || isAdmin();
+      allow create: if isAuthenticated() && isValidProspect(request.resource.data) && request.resource.data.uid == request.auth.uid;
+      allow update: if (isDocOwner() || isAdmin()) && isValidProspect(request.resource.data) && uidNotModified();
+      allow delete: if isDocOwner() || isAdmin();
+      
+      match /interactions/{interactionId} {
+        allow read: if isDocOwner() || isAdmin();
+        allow create: if isAuthenticated() && isValidInteraction(request.resource.data) && request.resource.data.uid == request.auth.uid;
+        allow update: if (isDocOwner() || isAdmin()) && isValidInteraction(request.resource.data) && uidNotModified();
+        allow delete: if isDocOwner() || isAdmin();
+      }
+    }
+    
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow create: if isOwner(userId) && request.resource.data.role == 'user';
+      allow update: if (isOwner(userId) && request.resource.data.role == resource.data.role) || isAdmin();
+    }
+  }
+}

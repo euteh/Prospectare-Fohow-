@@ -1,0 +1,64 @@
+{
+  "entities": {
+    "Prospect": {
+      "title": "Prospect",
+      "description": "A potential client for Fohow BEM 3.0",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "Contact person name" },
+        "company": { "type": "string", "description": "Salon or clinic name" },
+        "phone": { "type": "string", "description": "Phone number" },
+        "email": { "type": "string", "description": "Email address" },
+        "status": { 
+          "type": "string", 
+          "enum": ["new", "sent", "called", "callback", "interested", "refused"],
+          "description": "Current sales status"
+        },
+        "hasFohow": { "type": "boolean", "description": "Whether they already use Fohow equipment" },
+        "caenCode": { "type": "string", "description": "CAEN code (e.g., 8690, 9602)" },
+        "location": { "type": "string", "description": "City or region in Romania" },
+        "notes": { "type": "string", "description": "General notes" },
+        "strengths": { "type": "string", "description": "Strengths of the prospect for partnership" },
+        "weaknesses": { "type": "string", "description": "Weaknesses or challenges for the prospect" },
+        "websiteUrl": { "type": "string", "format": "uri", "description": "Company website URL" },
+        "lastCallDate": { "type": "string", "format": "date-time", "description": "Date of the last call" },
+        "callDuration": { "type": "string", "description": "Duration of the last call (e.g., 5m 30s)" },
+        "callSummary": { "type": "string", "description": "Summary of the last call discussion" },
+        "lastInteraction": { "type": "string", "format": "date-time" },
+        "researchSummary": { "type": "string", "description": "AI-generated research summary" },
+        "signals": { 
+          "type": "array", 
+          "items": { "type": "string" },
+          "description": "List of identified signals for this prospect"
+        },
+        "uid": { "type": "string", "description": "The UID of the user who owns this prospect" }
+      },
+      "required": ["company", "status", "uid"]
+    },
+    "Interaction": {
+      "title": "Interaction",
+      "description": "A log of a call or email with a prospect",
+      "type": "object",
+      "properties": {
+        "prospectId": { "type": "string" },
+        "type": { "type": "string", "enum": ["call", "email"] },
+        "status": { "type": "string" },
+        "notes": { "type": "string" },
+        "duration": { "type": "string", "description": "Duration of the call" },
+        "timestamp": { "type": "string", "format": "date-time" },
+        "uid": { "type": "string", "description": "The UID of the user who owns this interaction" }
+      },
+      "required": ["prospectId", "type", "status", "timestamp", "uid"]
+    }
+  },
+  "firestore": {
+    "/prospects/{prospectId}": {
+      "schema": "Prospect",
+      "description": "Collection of potential clients"
+    },
+    "/prospects/{prospectId}/interactions/{interactionId}": {
+      "schema": "Interaction",
+      "description": "History of interactions for a prospect"
+    }
+  }
+}
